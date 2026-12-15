@@ -6,14 +6,17 @@
 # Warp compiles the simulator's kernels at run time with the ROCm it loads, so this also changes the compiler for every
 # MuJoCo Warp kernel.
 #
-#   docker build -t xgoduck-rocm10:0.1 -f docker/rocm/Dockerfile.rocm10 .
-#   docker run --rm -it --device /dev/kfd --device /dev/dri --group-add video --group-add render \
-#     -e HIP_VISIBLE_DEVICES=1 -v "$PWD/logs:/work/logs" xgoduck-rocm10:0.1 train Mjlab-Velocity-Flat-XgoDuck ...
+#   docker build -t xgoduck-rocm10:0.2 -f docker/rocm/Dockerfile.rocm10 .
+# Train with docker/rocm/train.sh (it sets the solver options measured on the R9700).
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
 ARG AMD_INDEX=https://stable.repo.amd.com/rocm/whl-next/
 ARG WARP_WHL=https://github.com/AMD-Ecosystem/warp/releases/download/v1.16.1-amd0/warp_lang-1.16.1+rocm10.2.amd0-py3-none-manylinux_2_28_x86_64.whl
-ARG MJWARP_COMMIT=6b6f5c9adcaea72ee0bb4906d1a1de630df47353
+# AMD-Ecosystem/mujoco_warp perf/fused-newton-iteration (2026-10-21, unmerged; = amd-integration + solver, narrowphase,
+# dense-Jacobian and reset optimisations and a fused per-world Newton solver). On the R9700 its 64-lane parts need
+# every kernel compiled for 64-lane wavefronts: docker/rocm/train.sh sets that (HIPRTC_COMPILE_OPTIONS_APPEND).
+# amd-integration (the fork's release line) is 6b6f5c9adcaea72ee0bb4906d1a1de630df47353.
+ARG MJWARP_COMMIT=829e529c85c863bc114c80aca8929e41ef4c81c1
 
 ENV DEBIAN_FRONTEND=noninteractive \
     MUJOCO_GL=osmesa \
@@ -31,11 +34,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip install --index-url ${AMD_INDEX} --extra-index-url https://pypi.org/simple \
       "torch==2.15.0+rocm10.2.0" "amd-torch-device-gfx1201==2.15.0+rocm10.2.0" "${WARP_WHL}"
 
-# MuJoCo Warp, AMD fork, with the same one-line patch as Dockerfile (Warp 1.16 rejects an unset variable).
+# MuJoCo Warp, AMD fork, with the one-line patch of Dockerfile when the commit needs it (Warp 1.16 rejects an unset
+# variable).
 COPY docker/rocm/mujoco-warp-warp116-frame-axis.patch /opt/src/
 RUN git clone https://github.com/AMD-Ecosystem/mujoco_warp /opt/src/mujoco_warp \
     && git -C /opt/src/mujoco_warp checkout -q ${MJWARP_COMMIT} \
-    && git -C /opt/src/mujoco_warp apply /opt/src/mujoco-warp-warp116-frame-axis.patch \
+    && (git -C /opt/src/mujoco_warp apply --check /opt/src/mujoco-warp-warp116-frame-axis.patch 2>/dev/null \
+        && git -C /opt/src/mujoco_warp apply /opt/src/mujoco-warp-warp116-frame-axis.patch || true) \
     && pip install --no-deps /opt/src/mujoco_warp
 
 COPY docker/rocm/requirements-rocm.txt /tmp/requirements-rocm.txt
