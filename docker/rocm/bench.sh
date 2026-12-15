@@ -17,7 +17,7 @@ base=$(( $(cat $VRAM) / 1048576 )); peak=$base
 docker run --rm --device /dev/kfd --device /dev/dri --group-add video --group-add render \
   -e HIP_VISIBLE_DEVICES=$CARD "$@" -v "$REPO:/work" -v ~/.cache/xgoduck/warp-kcache:/root/.cache/warp \
   xgoduck-rocm:0.1 train "$TASK" --env.scene.num-envs "$ENVS" --agent.max-iterations "$ITERS" \
-  --agent.logger tensorboard > "$LOG" 2>&1 & pid=$!
+  --agent.logger tensorboard ${TRAIN_ARGS:-} > "$LOG" 2>&1 & pid=$!
 t0=$(date +%s)
 while kill -0 $pid 2>/dev/null; do v=$(( $(cat $VRAM) / 1048576 )); (( v > peak )) && peak=$v; sleep 1; done
 wait $pid && rc=0 || rc=$?

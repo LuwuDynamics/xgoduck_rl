@@ -564,8 +564,11 @@ class BamActuator(Actuator):
         is_fric = valid & (efc_type == _FRICTION_DOF_CONSTRAINT)  # (N, njmax)
 
         contrib = torch.where(is_fric, efc_force, torch.zeros_like(efc_force))
-        # Masked-out rows scatter a zero contribution into DOF 0 (harmless).
-        idx = torch.where(is_fric, efc_id, torch.zeros_like(efc_id)).long()
+        # Masked-out rows scatter an exact zero, spread over the DOFs: sending them all to DOF 0 makes every
+        # world's hundreds of atomic adds hit one address, which serialises them (6 ms per call on an AMD
+        # Radeon AI PRO R9700 at 4,096 worlds). The sums are unchanged.
+        spread = torch.arange(n_max, device=efc_id.device).remainder(nv).unsqueeze(0).expand_as(efc_id)
+        idx = torch.where(is_fric, efc_id.long(), spread)
 
         qfrc_friction = torch.zeros(
             n_worlds, nv, dtype=efc_force.dtype, device=efc_force.device
