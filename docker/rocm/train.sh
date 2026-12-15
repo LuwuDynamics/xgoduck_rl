@@ -26,7 +26,7 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 KCACHE=~/.cache/xgoduck/kc-${IMAGE//[:\/]/-}-w64   # own cache: Warp's cache key ignores the 64-lane option
 mkdir -p "$KCACHE" "$REPO/logs/console"
 CONSOLE="$REPO/logs/console/$(date +%Y-%m-%d_%H%M%S)-$TASK.log"
-echo "training $TASK on card $CARD with $IMAGE, $ENVS envs; console: $CONSOLE"
+echo "training $TASK on HIP device $CARD (1 = zaphod card 2, x16 slot) with $IMAGE, $ENVS envs; console: $CONSOLE"
 docker run --rm --name "xgoduck-train-$(date +%H%M%S)" --device /dev/kfd --device /dev/dri \
   --group-add "$(getent group video | cut -d: -f3)" --group-add "$(getent group render | cut -d: -f3)" \
   -e HIP_VISIBLE_DEVICES="$CARD" -e HIPRTC_COMPILE_OPTIONS_APPEND=-mwavefrontsize64 \
