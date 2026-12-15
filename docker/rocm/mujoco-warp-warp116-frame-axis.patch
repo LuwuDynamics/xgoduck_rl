@@ -1,0 +1,12 @@
+diff --git a/mujoco_warp/_src/sensor.py b/mujoco_warp/_src/sensor.py
+index a7ed46a..95af915 100644
+--- a/mujoco_warp/_src/sensor.py
++++ b/mujoco_warp/_src/sensor.py
+@@ -371,6 +371,7 @@ def _frame_axis(
+     xmat = cam_xmat_in[worldid, objid]
+     axis = wp.vec3(xmat[0, frame_axis], xmat[1, frame_axis], xmat[2, frame_axis])
+   else:  # UNKNOWN
++    xmat = wp.identity(3, dtype=wp.float32)
+     axis = wp.vec3(xmat[0, frame_axis], xmat[1, frame_axis], xmat[2, frame_axis])
+ 
+   if refid == -1:

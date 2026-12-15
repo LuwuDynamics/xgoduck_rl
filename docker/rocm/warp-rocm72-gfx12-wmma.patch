@@ -1,0 +1,22 @@
+--- a/warp/native/tile_matmul_mma.h
++++ b/warp/native/tile_matmul_mma.h
+@@ -97,7 +97,9 @@
+ #define WP_TILE_MMA 1
+ constexpr int kWave = 32;
+ 
+-#if __has_builtin(__builtin_amdgcn_wmma_f32_16x16x16_f16_w32)
++// ROCm 7.2's clang also reports the gfx11 WMMA builtins on gfx12 (ROCm 10.2's does not), which defined op<half> and
++// op<bfloat16> twice for gfx1201: take the gfx11 layouts on gfx11 only.
++#if __has_builtin(__builtin_amdgcn_wmma_f32_16x16x16_f16_w32) && !defined(__GFX12__)
+ // gfx11 fp16: both half-waves hold all 16 K values of their row (A) or column (B);
+ // accumulator r of lane l is C[2 r + l / 16][l % 16]
+ template <> struct op<half> {
+@@ -121,7 +123,7 @@
+ };
+ #endif
+ 
+-#if __has_builtin(__builtin_amdgcn_wmma_f32_16x16x16_bf16_w32) && !defined(WP_NO_BFLOAT16)
++#if __has_builtin(__builtin_amdgcn_wmma_f32_16x16x16_bf16_w32) && !defined(WP_NO_BFLOAT16) && !defined(__GFX12__)
+ // gfx11 bf16 inputs (float32 output only): the gfx11 fp16 layout (measured on gfx1151)
+ template <> struct op<bfloat16> {
+     static constexpr bool available = true;
