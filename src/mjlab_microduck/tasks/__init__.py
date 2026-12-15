@@ -6,7 +6,7 @@ from mjlab_microduck.train_hook import maybe_submit_to_hf_jobs
 # train_hook.py). A no-op without the flag.
 maybe_submit_to_hf_jobs()
 
-# AMD GPUs: let mjlab use GPU graphs on ROCm too (it checks for a CUDA driver only). No-op on CUDA and CPU.
+# AMD GPUs: decide mjlab's GPU-graph check on ROCm (mjlab's own one crashes on AMD's Warp 1.16). No-op on CUDA and CPU.
 from mjlab_microduck import amd_graphs
 
 amd_graphs.apply()

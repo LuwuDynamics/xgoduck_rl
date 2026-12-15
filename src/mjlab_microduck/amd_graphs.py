@@ -13,7 +13,10 @@ The HIP build is Warp 1.16, which moved `wp.context` to `warp._src.context`; mjl
 `wp.context.runtime` and would raise AttributeError there. So on a HIP device this replacement always decides, also
 when graphs are turned off.
 
-XGODUCK_HIP_GRAPHS=0 turns graphs off (for comparing, or if a ROCm release misbehaves).
+Off by default (tested 2026-12-14, AMD-Ecosystem/mujoco_warp 3.8.1+amd0): mjlab's capture of the physics step fails
+with "Cannot synchronize stream while graph capture is active", because the fork runs collision on a second stream and
+syncs it mid-step, and its solver reads convergence back to the host every 3 iterations. XGODUCK_HIP_GRAPHS=1 tries
+mjlab's capture anyway (for testing fixes); without it, AMD runs launch kernels one by one, which works.
 """
 
 from __future__ import annotations
@@ -44,8 +47,8 @@ def apply() -> None:
         import warp as wp
 
         if self.wp_device.is_cuda and _hip_runtime() is not None:
-            if os.environ.get("XGODUCK_HIP_GRAPHS", "1") == "0":
-                print("[INFO] GPU graphs off on the AMD GPU (XGODUCK_HIP_GRAPHS=0)")
+            if os.environ.get("XGODUCK_HIP_GRAPHS", "0") != "1":
+                print("[INFO] GPU graphs off on the AMD GPU (XGODUCK_HIP_GRAPHS=1 to try them)")
                 return False
             if wp.is_mempool_enabled(self.wp_device):
                 print(f"[INFO] GPU graphs on (AMD GPU, HIP {'.'.join(map(str, _hip_runtime()))})")
