@@ -1,0 +1,12 @@
+# Experiment: the ROCm image with another commit of AMD's MuJoCo Warp fork (everything else unchanged).
+#   docker build -t xgoduck-rocm:mjw-<name> --build-arg MJWARP_COMMIT=<sha> -f docker/rocm/Dockerfile.mjwarp-branch .
+# The Warp 1.16 frame_axis patch is applied when the commit still has that line.
+ARG BASE=xgoduck-rocm:0.1
+FROM ${BASE}
+ARG MJWARP_COMMIT
+RUN test -n "${MJWARP_COMMIT}" && git clone -q https://github.com/AMD-Ecosystem/mujoco_warp /opt/src/mjw-exp \
+    && git -C /opt/src/mjw-exp checkout -q ${MJWARP_COMMIT} \
+    && (git -C /opt/src/mjw-exp apply --check /opt/src/mujoco-warp-warp116-frame-axis.patch 2>/dev/null \
+        && git -C /opt/src/mjw-exp apply /opt/src/mujoco-warp-warp116-frame-axis.patch && echo "frame_axis patch applied" \
+        || echo "frame_axis patch not needed") \
+    && pip install --no-deps --force-reinstall /opt/src/mjw-exp

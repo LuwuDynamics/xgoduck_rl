@@ -9,14 +9,18 @@
 set -euo pipefail
 ENVS=${1:?num-envs}; ITERS=${2:-20}; shift $(( $# >= 2 ? 2 : 1 ))
 CARD=${CARD:-1}; PCI=${PCI:-0000:0b:00.0}; TASK=${TASK:-Mjlab-Velocity-Flat-XgoDuck}
+IMAGE=${IMAGE:-xgoduck-rocm:0.1}  # e.g. xgoduck-rocm10:0.1; each image keeps its own kernel cache
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 LOG=~/.cache/xgoduck/bench-$ENVS-$(date +%H%M%S).log
-mkdir -p ~/.cache/xgoduck/warp-kcache "$REPO/logs"
+KCACHE=~/.cache/xgoduck/warp-kcache-${IMAGE//[:\/]/-}
+mkdir -p "$KCACHE" "$REPO/logs"
 VRAM=/sys/bus/pci/devices/$PCI/mem_info_vram_used
 base=$(( $(cat $VRAM) / 1048576 )); peak=$base
-docker run --rm --device /dev/kfd --device /dev/dri --group-add video --group-add render \
-  -e HIP_VISIBLE_DEVICES=$CARD "$@" -v "$REPO:/work" -v ~/.cache/xgoduck/warp-kcache:/root/.cache/warp \
-  xgoduck-rocm:0.1 train "$TASK" --env.scene.num-envs "$ENVS" --agent.max-iterations "$ITERS" \
+# numeric groups: the ROCm 10.2 image's plain Ubuntu base has no "render" group
+docker run --rm --device /dev/kfd --device /dev/dri \
+  --group-add "$(getent group video | cut -d: -f3)" --group-add "$(getent group render | cut -d: -f3)" \
+  -e HIP_VISIBLE_DEVICES=$CARD "$@" -v "$REPO:/work" -v "$KCACHE:/root/.cache/warp" \
+  "$IMAGE" train "$TASK" --env.scene.num-envs "$ENVS" --agent.max-iterations "$ITERS" \
   --agent.logger tensorboard ${TRAIN_ARGS:-} > "$LOG" 2>&1 & pid=$!
 t0=$(date +%s)
 while kill -0 $pid 2>/dev/null; do v=$(( $(cat $VRAM) / 1048576 )); (( v > peak )) && peak=$v; sleep 1; done
@@ -30,8 +34,10 @@ sps = [float(x) for x in re.findall(r"Steps per second: ([\d.]+)", t)]
 rew = re.findall(r"Mean reward: ([-\d.]+)", t)
 ep = re.findall(r"Mean episode length: ([-\d.]+)", t)
 st = its[5:] or its; ss = sps[5:] or sps
-print(f"envs {envs} {extra or '(defaults)'}: exit {rc}, iterations {len(its)}, "
-      f"iteration {sum(st)/max(1,len(st)):.2f} s, {sum(ss)/max(1,len(ss)):,.0f} steps/s (iterations 5+), "
+col = [float(x) for x in re.findall(r"Collection time: ([\d.]+)s", t)][5:]
+lrn = [float(x) for x in re.findall(r"Learning time: ([\d.]+)s", t)][5:]
+print(f"{__import__('os').environ.get('IMAGE','xgoduck-rocm:0.1')} envs {envs} {extra or '(defaults)'}: exit {rc}, iterations {len(its)}, "
+      f"iteration {sum(st)/max(1,len(st)):.2f} s (simulation {sum(col)/max(1,len(col)):.2f}, learning {sum(lrn)/max(1,len(lrn)):.2f}), {sum(ss)/max(1,len(ss)):,.0f} steps/s (iterations 5+), "
       f"card memory +{int(peak)-int(base):,} MiB (peak {int(peak):,} MiB), reward {rew[0] if rew else '?'} -> {rew[-1] if rew else '?'}, "
       f"episode length {ep[-1] if ep else '?'}, wall {wall} s, log {log}")
 EOF

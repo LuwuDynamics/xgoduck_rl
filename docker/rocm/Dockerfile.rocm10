@@ -1,0 +1,49 @@
+# xgoduck_rl on AMD GPUs with ROCm 10.2 from AMD's pip packages (no system ROCm, no Warp compile). Same project, mjlab,
+# MuJoCo Warp fork and Warp version (1.16.1) as Dockerfile; different ROCm and PyTorch:
+#   ROCm 10.2 Python packages (rocm-sdk-core / -libraries) from AMD's index stable.repo.amd.com/rocm/whl-next
+#   torch 2.15.0+rocm10.2.0 + its gfx1201 device package (Dockerfile: torch 2.9.1+rocm7.2, uv.lock: 2.9.1)
+#   Warp: AMD's release wheel warp_lang 1.16.1+rocm10.2.amd0 (built by AMD from v1.16.1-amd0; no compiler patch needed)
+# Warp compiles the simulator's kernels at run time with the ROCm it loads, so this also changes the compiler for every
+# MuJoCo Warp kernel.
+#
+#   docker build -t xgoduck-rocm10:0.1 -f docker/rocm/Dockerfile.rocm10 .
+#   docker run --rm -it --device /dev/kfd --device /dev/dri --group-add video --group-add render \
+#     -e HIP_VISIBLE_DEVICES=1 -v "$PWD/logs:/work/logs" xgoduck-rocm10:0.1 train Mjlab-Velocity-Flat-XgoDuck ...
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+
+ARG AMD_INDEX=https://stable.repo.amd.com/rocm/whl-next/
+ARG WARP_WHL=https://github.com/AMD-Ecosystem/warp/releases/download/v1.16.1-amd0/warp_lang-1.16.1+rocm10.2.amd0-py3-none-manylinux_2_28_x86_64.whl
+ARG MJWARP_COMMIT=6b6f5c9adcaea72ee0bb4906d1a1de630df47353
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    MUJOCO_GL=osmesa \
+    PYOPENGL_PLATFORM=osmesa \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git python3-venv python3-dev build-essential ca-certificates libosmesa6 libegl1 libgl1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/venv && pip install --upgrade "pip==25.3"
+
+# ROCm 10.2, PyTorch and Warp in one resolve, so all three agree on the ROCm packages.
+RUN pip install --index-url ${AMD_INDEX} --extra-index-url https://pypi.org/simple \
+      "torch==2.15.0+rocm10.2.0" "amd-torch-device-gfx1201==2.15.0+rocm10.2.0" "${WARP_WHL}"
+
+# MuJoCo Warp, AMD fork, with the same one-line patch as Dockerfile (Warp 1.16 rejects an unset variable).
+COPY docker/rocm/mujoco-warp-warp116-frame-axis.patch /opt/src/
+RUN git clone https://github.com/AMD-Ecosystem/mujoco_warp /opt/src/mujoco_warp \
+    && git -C /opt/src/mujoco_warp checkout -q ${MJWARP_COMMIT} \
+    && git -C /opt/src/mujoco_warp apply /opt/src/mujoco-warp-warp116-frame-axis.patch \
+    && pip install --no-deps /opt/src/mujoco_warp
+
+COPY docker/rocm/requirements-rocm.txt /tmp/requirements-rocm.txt
+RUN pip install --no-deps -r /tmp/requirements-rocm.txt
+WORKDIR /work
+COPY . /work
+RUN pip install --no-deps -e vendor/bam -e . \
+    && pip check || true
+
+ENTRYPOINT []
+CMD ["python", "-c", "import warp; warp.init()"]
