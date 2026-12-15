@@ -11,6 +11,11 @@ from mjlab_microduck import amd_graphs
 
 amd_graphs.apply()
 
+# Upstream mjlab fixes for the pinned 1.3.0 (terrain debug sites off by default, mjlab #945). Any GPU.
+from mjlab_microduck import mjlab_backports
+
+mjlab_backports.apply()
+
 from mjlab.tasks.registry import register_mjlab_task
 from mjlab.tasks.velocity.rl import VelocityOnPolicyRunner
 
