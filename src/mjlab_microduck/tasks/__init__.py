@@ -361,8 +361,13 @@ def _xgoduck_velocity_cfg(**kwargs):
     # or sample negative offsets that push the feet into the floor.
     cfg.events["reset_base"].params["pose_range"]["z"] = (0.0, 0.0)
     if kwargs.get("rough", False):
-        # terrain_levels assumes increasing difficulty along rows.
-        cfg.scene.terrain.terrain_generator.curriculum = not kwargs.get("play", False)
+        # Random terrain (the generator default, as upstream MicroDuck): every tile gets a random difficulty, so the
+        # robots train on all of it from the start. Ordered rows (curriculum=True) were tried here and failed for this
+        # robot: mjlab's terrain_levels_vel promotes only at > size/2 = 4 m from the spawn in one 20 s episode, out of
+        # reach at <= 0.4 m/s with turning commands, so every robot sank to the easiest row and stayed there
+        # (2026-12-15/16, 6,915 iterations, terrain level 0.00). The terrain_levels term stays, as upstream; with random
+        # rows it only moves robots between equally mixed rows.
+        cfg.scene.terrain.terrain_generator.curriculum = False
     if "push_robot" in cfg.events:
         cfg.events["push_robot"].params["velocity_range"] = {
             "x": (-0.3, 0.3),
