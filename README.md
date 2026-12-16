@@ -18,6 +18,7 @@ The task code follows the MicroDuck recipes, but the robot does not:
 ## Install
 
 You need a CUDA GPU, Python 3.12, and [uv](https://docs.astral.sh/uv/).
+AMD GPUs (ROCm, tested on a Radeon AI PRO R9700): see [docker/rocm/README.md](docker/rocm/README.md).
 
 ```bash
 cd xgoduck_rl

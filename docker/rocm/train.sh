@@ -13,7 +13,7 @@
 #                                     Overflows print "nefc overflow". Other tasks: measure with nefc_probe.py and set
 #                                     NJMAX to >= 4x the maximum (the fused solver needs <= 512, else it is skipped)
 #   --env.sim.ls-parallel False       sequential line search: MuJoCo's own and the only one since MuJoCo Warp 3.10; needed
-#                                     by the fork's fused solver. Changes trajectories (both valid), Daniel's OK 12-15
+#                                     by the fork's fused solver. Changes trajectories (both valid; chosen 2026-12-15)
 #   HIPRTC_COMPILE_OPTIONS_APPEND=-mwavefrontsize64   every kernel in 64-lane mode: the fused solver and the
 #                                     wavefront Cholesky of the perf branch are written for 64 lanes (MI300); in the
 #                                     R9700's default 32-lane mode they give NaN. +16% with the fused solver
