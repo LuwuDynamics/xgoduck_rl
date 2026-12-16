@@ -17,6 +17,10 @@
 #   HIPRTC_COMPILE_OPTIONS_APPEND=-mwavefrontsize64   every kernel in 64-lane mode: the fused solver and the
 #                                     wavefront Cholesky of the perf branch are written for 64 lanes (MI300); in the
 #                                     R9700's default 32-lane mode they give NaN. +16% with the fused solver
+#   MJW_LAUNCH_CACHE=0                the perf branch's launch cache keeps every recorded launch's arrays alive;
+#                                     set_const_0 makes fresh temporaries per call, so with frequent resets (rough
+#                                     terrain) Warp's pool grew ~3 MB per env step until the card was full. Off: no
+#                                     leak, speed the same (flat 32,809 vs 33,166 steps/s), 1.9 GB less memory
 #   GPU graphs off (default)          slower than plain launches on this stack (graph_check.py)
 # Card: CARD (default 1 = zaphod's card 2 in the x16 slot; card 1 on the OCuLink dock has no PCIe atomics and cannot
 # run MuJoCo Warp). Image: IMAGE (default xgoduck-rocm10:0.2). Training mode first (`lab training-mode on --only zaphod`).
@@ -30,7 +34,7 @@ CONSOLE="$REPO/logs/console/$(date +%Y-%m-%d_%H%M%S)-$TASK.log"
 echo "training $TASK on HIP device $CARD (1 = zaphod card 2, x16 slot) with $IMAGE, $ENVS envs; console: $CONSOLE"
 docker run --rm --name "xgoduck-train-$(date +%H%M%S)" --device /dev/kfd --device /dev/dri \
   --group-add "$(getent group video | cut -d: -f3)" --group-add "$(getent group render | cut -d: -f3)" \
-  -e HIP_VISIBLE_DEVICES="$CARD" -e HIPRTC_COMPILE_OPTIONS_APPEND=-mwavefrontsize64 \
+  -e HIP_VISIBLE_DEVICES="$CARD" -e HIPRTC_COMPILE_OPTIONS_APPEND=-mwavefrontsize64 -e MJW_LAUNCH_CACHE=0 \
   -v "$REPO:/work" -v "$KCACHE:/root/.cache/warp" "$IMAGE" \
   train "$TASK" --env.scene.num-envs "$ENVS" --agent.logger tensorboard \
   --env.sim.mujoco.jacobian dense --env.sim.njmax "$NJMAX" --env.sim.ls-parallel False "$@" 2>&1 | tee "$CONSOLE"
