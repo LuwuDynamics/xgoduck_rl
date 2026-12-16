@@ -368,6 +368,12 @@ def _xgoduck_velocity_cfg(**kwargs):
         # (2026-12-15/16, 6,915 iterations, terrain level 0.00). The terrain_levels term stays, as upstream; with random
         # rows it only moves robots between equally mixed rows.
         cfg.scene.terrain.terrain_generator.curriculum = False
+        # Random mode builds rows x num_cols tiles (ordered mode one column per terrain type). At 10 x 20 that is
+        # 21,372 geoms (ordered: 3,224), and every world keeps every geom's pose: at 4,096 envs it filled a 32 GB
+        # Radeon AI PRO R9700 (crash at iteration ~62, 2026-12-16). 10 x 4 = 40 random tiles, the ordered run's size,
+        # about 100 robots per tile. The play variant sets its own 5 x 5.
+        if not kwargs.get("play", False):
+            cfg.scene.terrain.terrain_generator.num_cols = 4
     if "push_robot" in cfg.events:
         cfg.events["push_robot"].params["velocity_range"] = {
             "x": (-0.3, 0.3),
